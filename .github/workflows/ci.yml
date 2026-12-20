@@ -1,0 +1,44 @@
+name: Build and test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            sdk/package-lock.json
+            console/package-lock.json
+      - run: npm ci --prefix sdk
+      - run: npm test --prefix sdk
+      - run: npm pack
+        working-directory: sdk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mediadock-sdk
+          path: sdk/*.tgz
+          if-no-files-found: error
+      - run: npm ci --prefix console
+      - run: npm run build --prefix console
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: mvn -B -f server/pom.xml -Dtest.webp=true verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mediadock-server
+          path: server/target/mediadock.jar
+          if-no-files-found: error
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t mediadock:ci .

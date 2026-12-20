@@ -1,0 +1,17 @@
+**
+!server/
+!server/src/**
+!server/pom.xml
+!console/
+!console/src/**
+!console/*.json
+!console/index.html
+!console/vite.config.js
+!sdk/
+!sdk/src/**
+!sdk/*.json
+**/node_modules
+**/dist
+**/target
+**/.env*
+**/data

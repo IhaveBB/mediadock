@@ -1,0 +1,27 @@
+name: Publish SDK
+on:
+  push:
+    tags: ['sdk-v*']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Match release tag to SDK version
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'sdk-v' + require('./package.json').version) process.exit(1)"
+      - run: npm ci
+      - run: npm test
+      - run: npm publish --access public --provenance

@@ -1,0 +1,16 @@
+{
+  "name": "mediadock-console",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "vue": "^3.5.0",
+    "mediadock": "file:../sdk"
+  },
+  "devDependencies": {
+    "vite": "^7.3.0",
+    "@vitejs/plugin-vue": "^6.0.0"
+  }
+}

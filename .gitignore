@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+data/
+.env*
+*.tgz
+*.log
+.idea/
+*.iml
+.DS_Store
