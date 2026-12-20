@@ -45,7 +45,30 @@ export function createMediaDock(options: Options) {
     return result.href;
   }
 
+  // URL tokens may contain commas (data URLs and transformation query strings).
+  function srcset(value: string, options?: Transform) {
+    let result = "";
+    let cursor = 0;
+    while (cursor < value.length) {
+      const start = cursor;
+      while (cursor < value.length && /[\s,]/.test(value[cursor])) cursor++;
+      result += value.slice(start, cursor);
+      const token = cursor;
+      while (cursor < value.length && !/\s/.test(value[cursor])) cursor++;
+      const raw = value.slice(token, cursor);
+      const url = raw.replace(/,+$/, "");
+      result += proxy("file", url, options) + raw.slice(url.length);
+      if (raw.endsWith(",")) continue;
+      const end = value.indexOf(",", cursor);
+      if (end < 0) return result + value.slice(cursor);
+      result += value.slice(cursor, end + 1);
+      cursor = end + 1;
+    }
+    return result;
+  }
+
   return {
+    srcset,
     url: (src: string, options?: Transform) => proxy("file", src, options),
     metadata: (src: string) => proxy("metadata", src),
     motion: (src: string, pairedVideo?: string) =>

@@ -49,3 +49,11 @@ test("only rendered images change", () => {
   assert.equal(image.properties.src, url);
   assert.equal(code.properties.src, src);
 });
+
+test("responsive images preserve descriptors, data URIs and query commas", () => {
+  const alt = "https://img.example/a.jpg?x=1,2";
+  assert.equal(
+    media.srcset("data:image/gif;base64,AA 1x, " + src + " 2x, " + alt + " 3x"),
+    "data:image/gif;base64,AA 1x, " + url + " 2x, " + media.url(alt) + " 3x",
+  );
+});

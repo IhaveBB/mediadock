@@ -24,7 +24,7 @@ import { createMediaImage } from 'mediadock/vue' // or 'mediadock/react'
 const MediaImage = createMediaImage(media)
 ```
 
-Pass `src` and standard image attributes to MediaImage. Set `transform` to request a derivative. HTML width and height only affect layout. For responsive images pass each candidate through media.url before composing srcset.
+Pass `src` and standard image attributes to MediaImage. Set `transform` to request a derivative. HTML width and height only affect layout. The adapters rewrite responsive srcset candidates. Use media.srcset for custom components.
 
 ```ts
 import { rehypeMediaDock } from 'mediadock/markdown'

@@ -37,7 +37,8 @@ public record ImageOptions(Integer width, Integer height, Integer quality, Strin
         String scale = "scale=" + (width == null ? -1 : width) + ":" + (height == null ? -1 : height);
         var args = new java.util.ArrayList<>(List.of("ffmpeg", "-nostdin", "-loglevel", "error",
                 "-protocol_whitelist", "file", "-threads", "1", "-max_pixels", "64000000",
-                "-f", (source.type().equals("image/jpeg") ? "jpeg_pipe" : source.type().substring(6) + "_pipe"), "-i", source.path().toString(), "-frames:v", "1", "-threads", "1"));
+                "-f", source.type().substring(6) + "_pipe", "-i", source.path().toString(),
+                "-frames:v", "1", "-threads", "1"));
         if (width != null || height != null) args.addAll(List.of("-vf", scale));
         switch (target) {
             case "webp" -> args.addAll(List.of("-c:v", "libwebp", "-quality", String.valueOf(q)));
