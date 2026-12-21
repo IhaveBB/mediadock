@@ -6,11 +6,12 @@
     "build": "vite build"
   },
   "dependencies": {
-    "vue": "^3.5.0",
-    "mediadock": "file:../sdk"
+    "@lucide/vue": "^1.94.0",
+    "mediadock": "file:../sdk",
+    "vue": "^3.5.0"
   },
   "devDependencies": {
-    "vite": "^7.3.0",
-    "@vitejs/plugin-vue": "^6.0.0"
+    "@vitejs/plugin-vue": "^6.0.0",
+    "vite": "^7.3.0"
   }
 }

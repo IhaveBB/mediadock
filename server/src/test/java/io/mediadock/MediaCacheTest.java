@@ -1,6 +1,7 @@
 package io.mediadock;
 
 import io.mediadock.cache.MediaCache;
+import io.mediadock.cache.Policy;
 import io.mediadock.error.Failure;
 import io.mediadock.media.*;
 import io.mediadock.source.*;
@@ -117,5 +118,76 @@ class MediaCacheTest {
         assertThrows(Failure.class, () -> Origin.parse("https://photos.example.other.com/", settings));
         assertNotEquals(origin.key(), Origin.parse(origin.uri() + "?v=2", settings).key());
         assertEquals(origin.key(), Origin.parse(origin.uri() + "#test", settings).key());
+    }
+
+    @Test
+    void evictionIntegrityAndRecovery() throws Exception {
+        var cache = new MediaCache(settings, client);
+        var path = cache.original(origin).path();
+        assertTrue(cache.verify(origin.key()));
+        Files.write(path, new byte[]{1}, StandardOpenOption.APPEND);
+        assertFalse(cache.verify(origin.key()));
+        Path temp = Files.createTempFile(path.getParent(), "pending-", ".part");
+        var reopened = new MediaCache(settings, client);
+        assertFalse(Files.exists(temp));
+        assertEquals(1, reopened.resources().size());
+        reopened.configure(new Policy(1, 0, 0, 60, settings.hosts()));
+        Runnable release = reopened.retain(reopened.original(origin));
+        assertThrows(Failure.class, reopened::sweep);
+        assertTrue(Files.exists(path));
+        release.run();
+        reopened.sweep();
+        assertFalse(Files.exists(path));
+        assertEquals(1, new MediaCache(settings, client).policy().capacity());
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="samples", matches=".+")
+    void realDeviceFixtures() throws Exception {
+        Path samples = Path.of(System.getProperty("samples"));
+        var cache = new MediaCache(settings, (source, destination) -> {
+            try {
+                Files.copy(samples.resolve(source.uri().getPath().substring(1)), destination,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException ex) {
+                throw new UncheckedIOException(ex);
+            }
+        });
+        Origin apple = Origin.parse("https://photos.example/1.HEIC", settings);
+        var still = cache.inspect(apple);
+        assertFalse(cache.paired(still));
+        cache.inspect(Origin.parse("https://photos.example/2.MOV", settings));
+        assertTrue(cache.paired(still));
+        var playable = cache.motion(apple, true, ignored -> true);
+        assertEquals("video/mp4", playable.type());
+        assertTrue(cache.verify(apple.key()));
+        try (var files = Files.list(samples)) {
+            for (Path sample : files.filter(f -> !f.endsWith("1.HEIC") && !f.endsWith("2.MOV")).toList()) {
+                var item = Origin.parse("https://photos.example/" + sample.getFileName(), settings);
+                assertNotNull(cache.inspect(item).clip(), sample.toString());
+                var video = cache.motion(item);
+                assertEquals(0, new ProcessBuilder("ffprobe", "-v", "error", video.path().toString())
+                        .inheritIO().start().waitFor(), sample.toString());
+            }
+        }
+    }
+
+    @Test
+    void trimsDerivativesBeforeOriginalsAndExpiresIdleFiles() throws Exception {
+        var cache = new MediaCache(settings, client);
+        Path file = cache.original(origin).path();
+        Path derivative = file.resolveSibling("image-test");
+        Files.write(derivative, photo);
+        var reopened = new MediaCache(settings, client);
+        long bytes = reopened.stats().get("used");
+        reopened.configure(new Policy(bytes - 1, 0, 0, 60, settings.hosts()));
+        reopened.sweep();
+        assertTrue(Files.exists(file));
+        assertFalse(Files.exists(derivative));
+        Files.setLastModifiedTime(file.getParent(), java.nio.file.attribute.FileTime.fromMillis(1));
+        var expired = new MediaCache(settings, client);
+        expired.configure(new Policy(bytes, 0, 1, 60, settings.hosts()));
+        expired.sweep();
+        assertFalse(Files.exists(file));
     }
 }

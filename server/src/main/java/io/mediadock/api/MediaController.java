@@ -1,15 +1,13 @@
 package io.mediadock.api;
 
-import com.drew.imaging.ImageMetadataReader;
-import com.drew.metadata.exif.ExifIFD0Directory;
-import io.mediadock.Settings;
 import io.mediadock.cache.MediaCache;
-import io.mediadock.error.Failure;
 import io.mediadock.media.*;
-import io.mediadock.source.Origin;
+import io.mediadock.source.Access;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.nio.file.Files;
+import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -19,60 +17,51 @@ import org.springframework.web.bind.annotation.*;
 @CrossOrigin(origins = "*")
 public class MediaController {
     private final MediaCache cache;
-    private final Settings settings;
+    private final Access access;
 
-    public MediaController(MediaCache cache, Settings settings) {
+    public MediaController(MediaCache cache, Access access) {
         this.cache = cache;
-        this.settings = settings;
+        this.access = access;
     }
 
     @GetMapping("/file/{source}")
-    ResponseEntity<FileSystemResource> file(@PathVariable String source,
+    ResponseEntity<FileSystemResource> file(@PathVariable String source, HttpServletRequest request,
             @RequestParam(required = false) Integer w, @RequestParam(required = false) Integer h,
-            @RequestParam(required = false) Integer q, @RequestParam(required = false) String format) {
-        return serve(cache.file(Origin.decode(source, settings), new ImageOptions(w, h, q, format)));
+            @RequestParam(required = false) Integer q, @RequestParam(required = false) String format) throws IOException {
+        return serve(request, cache.file(access.resolve(source, request), new ImageOptions(w, h, q, format)));
     }
 
     @GetMapping("/motion/{source}")
-    ResponseEntity<FileSystemResource> motion(@PathVariable String source) {
-        return serve(cache.motion(Origin.decode(source, settings)));
+    ResponseEntity<FileSystemResource> motion(@PathVariable String source, HttpServletRequest request,
+            @RequestParam(defaultValue = "false") boolean compatible) throws IOException {
+        return serve(request, cache.motion(access.resolve(source, request), compatible, access::allowed));
     }
 
     @GetMapping("/metadata/{source}")
-    Map<String, Object> metadata(@PathVariable String source) throws IOException {
-        var file = cache.original(Origin.decode(source, settings));
+    Map<String, Object> metadata(@PathVariable String source, HttpServletRequest request) {
+        var info = cache.inspect(access.resolve(source, request));
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("type", file.type());
-        result.put("bytes", Files.size(file.path()));
-        try {
-            result.put("motion", MotionPhoto.find(file.path()).size() > 0);
-        } catch (Failure ex) {
-            if (ex.code != Failure.Code.NO_MOTION) throw ex;
-            result.put("motion", false);
-        }
-        if (file.type().equals("image/jpeg")) {
-            try {
-                var metadata = ImageMetadataReader.readMetadata(file.path().toFile());
-                var jpeg = metadata.getFirstDirectoryOfType(com.drew.metadata.jpeg.JpegDirectory.class);
-                if (jpeg != null) {
-                    result.put("width", jpeg.getImageWidth());
-                    result.put("height", jpeg.getImageHeight());
-                }
-                var exif = metadata.getFirstDirectoryOfType(ExifIFD0Directory.class);
-                if (exif != null) result.put("camera", exif.getString(ExifIFD0Directory.TAG_MODEL));
-            } catch (com.drew.imaging.ImageProcessingException | com.drew.metadata.MetadataException ignored) {
-                // Partial metadata is still useful for malformed EXIF.
-            }
-        }
+        result.put("type", info.type());
+        result.put("bytes", info.bytes());
+        result.put("motion", info.clip() != null || cache.paired(info));
+        result.put("width", info.width());
+        result.put("height", info.height());
+        result.put("camera", info.camera());
+        result.put("duration", info.duration());
+        result.put("codec", info.codec());
         return result;
     }
 
-    private ResponseEntity<FileSystemResource> serve(MediaFile file) {
+    private ResponseEntity<FileSystemResource> serve(HttpServletRequest request, MediaFile file) throws IOException {
+        request.setAttribute(Traffic.RELEASE, cache.retain(file));
         var resource = new FileSystemResource(file.path());
+        var modified = Files.getLastModifiedTime(file.path());
+        String tag = "W/\"" + modified.to(TimeUnit.NANOSECONDS) + "-" + resource.contentLength() + "\"";
+        var control = access.mode() == Access.Mode.SIGNED ? CacheControl.noCache().cachePrivate()
+                : CacheControl.maxAge(cache.policy().browserSeconds(), TimeUnit.SECONDS).cachePublic();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.type()))
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Content-Security-Policy", "default-src 'none'; sandbox")
-                .cacheControl(CacheControl.noCache()).lastModified(file.path().toFile().lastModified())
-                .body(resource);
+                .cacheControl(control).eTag(tag).lastModified(modified.toMillis()).body(resource);
     }
 }

@@ -1,27 +1,44 @@
-name: Publish SDK
+name: Stage SDK on npm
 on:
   push:
-    tags: ['sdk-v*']
+    tags: ['sdk-v*.*.*']
 permissions:
   contents: read
-  id-token: write
 jobs:
-  publish:
+  package:
     runs-on: ubuntu-latest
-    environment: npm
-    defaults:
-      run:
-        working-directory: sdk
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
       - name: Match release tag to SDK version
-        run: node -e "if (process.env.GITHUB_REF_NAME !== 'sdk-v' + require('./package.json').version) process.exit(1)"
-      - run: npm ci
-      - run: npm test
-      - run: npm publish --access public --provenance
+        run: node -e "if (process.env.GITHUB_REF_NAME !== 'sdk-v' + require('./sdk/package.json').version) process.exit(1)"
+      - run: npm ci --prefix sdk
+      - run: npm test --prefix sdk
+      - run: npm pack --ignore-scripts
+        working-directory: sdk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mediadock-sdk
+          path: sdk/*.tgz
+          if-no-files-found: error
+  stage:
+    needs: package
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --global npm@11.21.3 --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mediadock-sdk
+      - run: npm stage publish ./mediadock-*.tgz --access public --provenance --ignore-scripts --registry=https://registry.npmjs.org

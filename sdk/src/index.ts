@@ -1,6 +1,6 @@
 export interface Options {
   endpoint: string;
-  origins: readonly string[];
+  origins?: readonly string[];
 }
 export interface Transform {
   width?: number;
@@ -13,7 +13,7 @@ export function createMediaDock(options: Options) {
   const endpoint = new URL(options.endpoint);
   const base = endpoint.href.replace(/\/$/, "");
   const origins = new Set(
-    options.origins.map((value) => new URL(value).origin),
+    options.origins?.map((value) => new URL(value).origin),
   );
 
   function proxy(kind: string, source: string, transform: Transform = {}) {
@@ -28,7 +28,7 @@ export function createMediaDock(options: Options) {
       url.port ||
       url.username ||
       url.password ||
-      !origins.has(url.origin) ||
+      (options.origins && !origins.has(url.origin)) ||
       url.href.startsWith(base + "/v1/")
     )
       return source;
@@ -70,6 +70,11 @@ export function createMediaDock(options: Options) {
   return {
     srcset,
     url: (src: string, options?: Transform) => proxy("file", src, options),
+    playback: (src: string, pairedVideo?: string) => {
+      const target = pairedVideo || src;
+      const link = proxy("motion", target);
+      return link === target ? target : link + "?compatible=true";
+    },
     metadata: (src: string) => proxy("metadata", src),
     motion: (src: string, pairedVideo?: string) =>
       pairedVideo ? proxy("file", pairedVideo) : proxy("motion", src),

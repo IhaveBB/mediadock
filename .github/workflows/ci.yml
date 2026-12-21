@@ -1,5 +1,9 @@
 name: Build and test
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -30,7 +34,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libimage-exiftool-perl
       - run: mvn -B -f server/pom.xml -Dtest.webp=true verify
       - uses: actions/upload-artifact@v4
         with:

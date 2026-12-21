@@ -1,11 +1,14 @@
 services:
   mediadock:
+    image: ${MEDIA_IMAGE:-ghcr.io/ihavebb/mediadock:latest}
     build: .
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      MEDIA_HOSTS: ${MEDIA_HOSTS:?Set the allowed media hosts}
+      MEDIA_HOSTS: ${MEDIA_HOSTS:-}
+      MEDIA_MODE: ${MEDIA_MODE:-ALLOWLIST}
+      MEDIA_SIGNING_KEY: ${MEDIA_SIGNING_KEY:-}
       MEDIA_ADMIN_TOKEN: ${MEDIA_ADMIN_TOKEN:-}
       MEDIA_LIMIT: ${MEDIA_LIMIT:-100MB}
     volumes:

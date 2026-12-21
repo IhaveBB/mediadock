@@ -1,6 +1,6 @@
 {
   "name": "mediadock",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MediaDock URL builder and SSR adapters for Vue, React and Markdown",
   "type": "module",
   "repository": {
@@ -28,6 +28,10 @@
     "./markdown": {
       "types": "./dist/markdown.d.ts",
       "import": "./dist/markdown.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
     }
   },
   "scripts": {

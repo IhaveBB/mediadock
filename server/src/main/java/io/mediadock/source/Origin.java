@@ -12,21 +12,25 @@ import java.util.Locale;
 import static io.mediadock.error.Failure.Code.*;
 
 public record Origin(URI uri, String key) {
-    public static Origin decode(String encoded, Settings settings) {
+    public static Origin decode(String encoded, java.util.Set<String> hosts) {
         try {
-            return parse(new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8), settings);
+            return parse(new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8), hosts);
         } catch (IllegalArgumentException ex) {
             throw new Failure(INVALID);
         }
     }
 
     public static Origin parse(String url, Settings settings) {
+        return parse(url, settings.hosts());
+    }
+
+    public static Origin parse(String url, java.util.Set<String> hosts) {
         if (url == null || url.length() > 5000) throw new Failure(INVALID);
         try {
             URI uri = URI.create(url.split("#", -1)[0]);
             if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || !uri.getHost().matches("[a-zA-Z0-9.-]*[a-zA-Z]")
                     || uri.getUserInfo() != null || (uri.getPort() != -1 && uri.getPort() != 443)
-                    || !settings.hosts().contains(uri.getHost().toLowerCase(Locale.ROOT))) {
+                    || hosts != null && !hosts.contains(uri.getHost().toLowerCase(Locale.ROOT))) {
                 throw new Failure(DENIED);
             }
             String path = uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();

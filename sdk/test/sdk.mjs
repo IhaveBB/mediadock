@@ -57,3 +57,13 @@ test("responsive images preserve descriptors, data URIs and query commas", () =>
     "data:image/gif;base64,AA 1x, " + url + " 2x, " + media.url(alt) + " 3x",
   );
 });
+
+test("server signs the exact path and parameters", async () => {
+  const { signMediaUrl } = await import("mediadock/server");
+  const sdk = createMediaDock({ endpoint: "https://media.example" });
+  const link = sdk.playback(src);
+  assert.ok(link.endsWith("?compatible=true"));
+  const signed = new URL(await signMediaUrl(link, "s".repeat(32)));
+  assert.match(signed.searchParams.get("sig"), /^[a-f0-9]{64}$/);
+  await assert.rejects(signMediaUrl(link, "short"));
+});

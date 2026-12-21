@@ -30,9 +30,17 @@ public final class MotionPhoto {
 
     // A resized JPEG can still contain the XMP flag. Require complete MP4 boxes.
     public static Clip find(Path photo) throws IOException {
-        if (!MediaFile.identify(photo).equals("image/jpeg")) throw new Failure(NO_MOTION);
+        return find(photo, 0);
+    }
+
+    static Clip find(Path photo, long tail) throws IOException {
+        if (!MediaFile.identify(photo).startsWith("image/")) throw new Failure(NO_MOTION);
         try (var input = new BufferedInputStream(Files.newInputStream(photo));
              var file = new RandomAccessFile(photo.toFile(), "r")) {
+            if (tail > 8 && tail < file.length()) {
+                var hinted = inspect(file, file.length() - tail);
+                if (hinted != null) return hinted;
+            }
             int marker = 0;
             long offset = 0;
             for (int next; (next = input.read()) != -1; offset++) {
@@ -57,6 +65,7 @@ public final class MotionPhoto {
             byte[] name = new byte[4];
             file.readFully(name);
             String box = new String(name, java.nio.charset.StandardCharsets.US_ASCII);
+            if (position == start && !box.equals("ftyp")) return null;
             if (!BOXES.contains(box)) break;
             if (size == 1 && length - position >= 16) {
                 size = file.readLong();
