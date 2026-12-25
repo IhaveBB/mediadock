@@ -1,6 +1,6 @@
 {
   "name": "mediadock",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MediaDock URL builder and SSR adapters for Vue, React and Markdown",
   "type": "module",
   "repository": {
